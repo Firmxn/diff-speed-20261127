@@ -223,7 +223,7 @@ export function run(input) {
   let ni = 0;
   let curHunk = null;
 
-  for (let idx = 0; idx < runs.length; idx++) {
+  for (let idx = 0; idx < runs.length; ) {
     const r = runs[idx];
     if (r.kind === KEEP) {
       if (curHunk === null) {
@@ -250,6 +250,7 @@ export function run(input) {
         oi += r.count;
         ni += r.count;
       }
+      idx++;
     } else {
       if (curHunk === null) {
         const prevKeep = idx > 0 && runs[idx - 1].kind === KEEP ? Math.min(CONTEXT, runs[idx - 1].count) : 0;
@@ -264,19 +265,23 @@ export function run(input) {
           curHunk.lines.push(formatLine('=', oldTokens[oi - c]));
         }
       }
-      if (r.kind === DELETE) {
-        for (let c = 0; c < r.count; c++) {
-          curHunk.lines.push(formatLine('-', oldTokens[oi + c]));
-        }
-        curHunk.ol += r.count;
-        oi += r.count;
-      } else {
-        for (let c = 0; c < r.count; c++) {
-          curHunk.lines.push(formatLine('+', newTokens[ni + c]));
-        }
-        curHunk.nl += r.count;
-        ni += r.count;
+      let delCount = 0;
+      let insCount = 0;
+      while (idx < runs.length && runs[idx].kind !== KEEP) {
+        if (runs[idx].kind === DELETE) delCount += runs[idx].count;
+        else insCount += runs[idx].count;
+        idx++;
       }
+      for (let c = 0; c < delCount; c++) {
+        curHunk.lines.push(formatLine('-', oldTokens[oi + c]));
+      }
+      for (let c = 0; c < insCount; c++) {
+        curHunk.lines.push(formatLine('+', newTokens[ni + c]));
+      }
+      curHunk.ol += delCount;
+      curHunk.nl += insCount;
+      oi += delCount;
+      ni += insCount;
     }
   }
   if (curHunk !== null) hunks.push(curHunk);
